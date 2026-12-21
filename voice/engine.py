@@ -1,14 +1,24 @@
 
+import time
+
 from voice.stt import DaziSTT
 from voice.tts import DaziTTS
 from core.llm import DaziLLM
+from core.config import config
 
 
 class DaziVoiceEngine:
 
     def __init__(self):
 
-        print("Initializing DAZI Voice Engine...")
+        settings = config.get("voice_engine")
+
+        if not settings["enabled"]:
+            raise RuntimeError("Voice Engine is disabled.")
+
+        print("[ENGINE] Initializing DAZI Voice Engine...")
+
+        self.settings = settings
 
         self.stt = DaziSTT()
         self.tts = DaziTTS()
@@ -16,41 +26,76 @@ class DaziVoiceEngine:
 
         self.running = False
 
-        print("DAZI VOICE ENGINE READY")
+        print("[ENGINE] DAZI VOICE ENGINE READY")
 
     def process_voice(self):
 
-        # 1. Mendengarkan pengguna
-        user_text = self.stt.listen()
+        try:
 
-        if not user_text:
-            return
+            # 1. STT
+            user_text = self.stt.listen()
 
-        print("\nUSER:", user_text)
+            if not user_text:
+                return
 
-        # 2. Memproses menggunakan Ollama
-        print("\nDAZI sedang berpikir...")
+            if self.settings["print_transcript"]:
+                print("\nUSER:", user_text)
 
-        answer = self.llm.ask(user_text)
+            # 2. LLM
+            answer = self.llm.ask(user_text)
 
-        print("\nDAZI:", answer)
+            if not answer:
+                return
 
-        # 3. Mengubah jawaban menjadi suara
-        self.tts.speak(answer)
+            if self.settings["print_response"]:
+                print("\nDAZI:", answer)
+
+            # 3. TTS
+            if self.settings["speak_response"]:
+                self.tts.speak(answer)
+
+        except Exception as error:
+
+            print("[ENGINE ERROR]", error)
+
+            time.sleep(
+                self.settings["error_retry_delay"]
+            )
 
     def run(self):
 
         self.running = True
 
-        print("\nDAZI VOICE ASSISTANT ACTIVE")
+        print("\n================================")
+        print("DAZI AI VOICE ASSISTANT ACTIVE")
         print("Tekan CTRL+C untuk berhenti.")
+        print("================================")
 
         try:
+
             while self.running:
+
                 self.process_voice()
 
+                if not self.settings["continuous_mode"]:
+                    break
+
+                if not self.settings["auto_listen"]:
+                    break
+
+                time.sleep(
+                    self.settings["wait_before_listen"]
+                )
+
         except KeyboardInterrupt:
-            print("\nDAZI Voice Engine stopped.")
+
+            print("\n[ENGINE] DAZI dihentikan.")
 
         finally:
+
             self.running = False
+
+    def stop(self):
+
+        self.running = False
+        print("[ENGINE] Stop command received.")

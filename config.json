@@ -1,0 +1,128 @@
+{
+    "system": {
+        "name": "DAZI AI",
+        "language": "id",
+        "debug": true
+    },
+    "voice_engine": {
+        "enabled": true,
+        "continuous_mode": true,
+        "auto_listen": true,
+        "speak_response": true,
+        "print_transcript": true,
+        "print_response": true,
+        "wait_before_listen": 0.3,
+        "error_retry_delay": 2.0
+    },
+    "llm": {
+        "enabled": true,
+        "provider": "ollama",
+        "api_url": "http://127.0.0.1:11434/api/chat",
+        "model": "dazi:latest",
+        "timeout": 120,
+        "temperature": 0.7,
+        "max_history": 10,
+        "system_prompt": "Kamu adalah DAZI AI, robot asisten interaktif. Gunakan bahasa Indonesia, ramah, sopan, dan jawab secara natural."
+    },
+    "stt": {
+        "enabled": true,
+        "engine": "faster-whisper",
+        "model": "base",
+        "device": "cpu",
+        "compute_type": "int8",
+        "language": "id",
+        "sample_rate": 16000,
+        "channels": 1,
+        "beam_size": 5,
+        "vad_filter": true,
+        "silence_threshold": 0.015,
+        "silence_duration": 2.0,
+        "pre_roll": 0.5,
+        "post_roll": 0.5,
+        "blocksize": 1600,
+        "keyboard_toggle": "space"
+    },
+    "tts": {
+        "enabled": true,
+        "engine": "piper",
+        "model_path": "models/tts/id_ID-news_tts-medium.onnx",
+        "sample_rate": 22050,
+        "volume": 1.0,
+        "playback_blocking": true,
+        "end_padding": 0.5
+    },
+    "conversation": {
+        "enabled": true,
+        "max_history": 10,
+        "reset_on_start": false
+    },
+    "vision": {
+        "enabled": true,
+        "camera_index": 0,
+        "resolution_width": 640,
+        "resolution_height": 480,
+        "fps": 30,
+        "face_detection": true,
+        "face_tracking": true,
+        "detection_scale": 1.1,
+        "min_neighbors": 9,
+        "min_face_size": 100,
+        "show_camera": true
+    },
+    "robot": {
+        "enabled": true,
+        "connection": "serial",
+        "port": "COM8",
+        "baudrate": 115200
+    },
+    "servos": {
+        "mouth": {
+            "enabled": true,
+            "min_angle": 60,
+            "max_angle": 120,
+            "default_angle": 90
+        },
+        "eye_horizontal": {
+            "enabled": true,
+            "min_angle": 65,
+            "max_angle": 115,
+            "default_angle": 90
+        },
+        "eye_vertical": {
+            "enabled": true,
+            "min_angle": 75,
+            "max_angle": 105,
+            "default_angle": 90
+        },
+        "neck_horizontal": {
+            "enabled": true,
+            "min_angle": 60,
+            "max_angle": 120,
+            "default_angle": 90
+        },
+        "neck_vertical": {
+            "enabled": true,
+            "min_angle": 70,
+            "max_angle": 110,
+            "default_angle": 90
+        }
+    },
+    "behavior": {
+        "greeting": true,
+        "face_tracking": true,
+        "eye_following": true,
+        "neck_following": true,
+        "mouth_movement": true
+    },
+    "tracking": {
+        "enabled": true,
+        "center_deadzone": 0.08,
+        "eye_horizontal_range": 25,
+        "eye_vertical_range": 15,
+        "neck_horizontal_range": 45,
+        "neck_vertical_range": 25,
+        "invert_horizontal": false,
+        "invert_vertical": false,
+        "update_interval": 0.08
+    }
+}
