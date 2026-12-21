@@ -1,36 +1,18 @@
 
 from core.llm import DaziLLM
 
+ai = DaziLLM()
 
-def main():
+print("=== DAZI AI ===")
+print("Sistem siap!")
 
-    print("=" * 40)
-    print("       DAZI AI ENGINE")
-    print("=" * 40)
+while True:
+    prompt = input("\nAnda: ")
 
-    ai = DaziLLM()
+    if prompt.lower() in ["exit", "keluar"]:
+        break
 
-    print("DAZI AI READY")
-    print("Ketik 'exit' untuk keluar")
+    if not prompt.strip():
+        continue
 
-    while True:
-
-        prompt = input("\nAnda: ")
-
-        if prompt.lower() in ["exit", "quit", "keluar"]:
-            break
-
-        if not prompt.strip():
-            continue
-
-        print("\nDAZI sedang berpikir...")
-
-        answer = ai.ask(prompt)
-
-        print("\nDAZI:", answer)
-
-    print("\nDAZI AI STOPPED")
-
-
-if __name__ == "__main__":
-    main()
+    print("\nDAZI:", ai.ask(prompt))
