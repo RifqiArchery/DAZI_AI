@@ -1,18 +1,17 @@
 
-from core.llm import DaziLLM
+from voice.engine import DaziVoiceEngine
 
-ai = DaziLLM()
 
-print("=== DAZI AI ===")
-print("Sistem siap!")
+def main():
 
-while True:
-    prompt = input("\nAnda: ")
+    print("=" * 45)
+    print("          DAZI AI ROBOT ASSISTANT")
+    print("=" * 45)
 
-    if prompt.lower() in ["exit", "keluar"]:
-        break
+    dazi = DaziVoiceEngine()
 
-    if not prompt.strip():
-        continue
+    dazi.run()
 
-    print("\nDAZI:", ai.ask(prompt))
+
+if __name__ == "__main__":
+    main()
