@@ -1,0 +1,18 @@
+# python
+.venv/
+__pycache__/
+*.py[cod]
+
+# data wajah, jangan diupload
+data/known_faces/
+data/face_database.json
+
+# output runtime
+output.wav
+*.log
+
+# editor / os
+.vscode/
+.idea/
+.DS_Store
+Thumbs.db
