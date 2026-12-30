@@ -17,7 +17,7 @@ class DaziServoController:
     }
 
     def __init__(self):
-        settings = config.get("robot")
+        settings = config.get("robot") or {}
 
         self.enabled = settings.get("enabled", True)
         self.port = settings.get("port", "COM5")
@@ -29,9 +29,8 @@ class DaziServoController:
         self.last_angles = {}
 
         if not self.enabled:
-            raise RuntimeError(
-                "[ROBOT] Robot controller is disabled in config.json"
-            )
+            print("[ROBOT] Controller disabled in config.json. Running in vision/voice-only mode.")
+            return
 
         self.connect()
 
@@ -76,6 +75,9 @@ class DaziServoController:
         return max(minimum, min(maximum, int(round(angle))))
 
     def _send(self, servo_name, angle):
+        if not self.enabled:
+            return False
+
         if not self.connection or not self.connection.is_open:
             raise RuntimeError("[ROBOT ERROR] ESP32 is disconnected")
 
@@ -89,6 +91,9 @@ class DaziServoController:
     
 
     def move(self, servo_name, angle):
+        if not self.enabled:
+            return False
+
         if servo_name not in self.SERVO_COMMANDS:
             raise ValueError(f"Unknown servo: {servo_name}")
 
@@ -105,6 +110,9 @@ class DaziServoController:
 
     
     def move_tracking(self, eye_h, eye_v, neck_h, neck_v):
+        if not self.enabled:
+            return False
+
         values = {
             "eye_horizontal": eye_h,
             "eye_vertical": eye_v,
@@ -140,7 +148,7 @@ class DaziServoController:
             self.move(servo_name, angle)
     
     def read_response(self):
-        if not self.connection or not self.connection.is_open:
+        if not self.enabled or not self.connection or not self.connection.is_open:
             return None
 
         try:
@@ -172,5 +180,8 @@ class DaziServoController:
     def close(self):
         if self.connection and self.connection.is_open:
             self.connection.close()
-
-        print("[ROBOT] Serial disconnected")
+            print("[ROBOT] Serial disconnected")
+        elif not self.enabled:
+            print("[ROBOT] Controller was disabled; no serial connection to close.")
+        else:
+            print("[ROBOT] Serial disconnected")

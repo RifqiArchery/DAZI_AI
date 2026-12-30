@@ -1,0 +1,22 @@
+# python 3.12
+
+# vision
+opencv-contrib-python==4.11.0.86
+mediapipe==1.5.0
+insightface==0.7.3
+onnxruntime==1.32.0
+numpy==2.5.5
+
+# voice
+RealtimeSTT[faster-whisper]==1.2.0
+piper-tts==1.9.2
+sounddevice==0.5.6
+
+# llm (ollama via http) dan servo
+requests==2.34.2
+pyserial==3.5
+
+# albumentations (dependensi insightface) ikut memasang opencv-python-headless,
+# yang bisa menimpa cv2 sehingga cv2.imshow error. jika terjadi:
+#   pip uninstall -y opencv-python-headless
+#   pip install --force-reinstall --no-deps opencv-contrib-python==4.11.0.86

@@ -36,11 +36,16 @@
         "beam_size": 5,
         "vad_filter": true,
         "silence_threshold": 0.015,
-        "silence_duration": 2.0,
         "pre_roll": 0.5,
         "post_roll": 0.5,
-        "blocksize": 1600,
-        "keyboard_toggle": "space"
+        "blocksize": 1280,
+        "wake_word_engine": "openwakeword",
+        "wake_word_model": "models/wake/hello_dazi.onnx",
+        "wake_threshold": 0.55,
+        "max_record_seconds": 15,
+        "realtime_model": "tiny",
+        "silero_sensitivity": 0.4,
+        "silence_duration": 1.0
     },
     "tts": {
         "enabled": true,
@@ -70,7 +75,7 @@
         "show_camera": true
     },
     "robot": {
-        "enabled": true,
+        "enabled": false,
         "connection": "serial",
         "port": "COM8",
         "baudrate": 115200
@@ -124,5 +129,59 @@
         "invert_horizontal": false,
         "invert_vertical": false,
         "update_interval": 0.08
+    },
+    "greeting": {
+        "enabled": true,
+        "distance_threshold_cm": 150,
+        "calibration_distance_cm": 100,
+        "calibration_face_width_px": 0,
+        "lost_timeout": 3
+    },
+    "ui": {
+        "main_fullscreen": true,
+        "debug_window": true,
+        "monitor_opacity": 0.8
+    },
+    "wake_word": {
+        "enabled": false,
+        "model_path": "models/wake/hello_dazi.onnx"
+    },
+    "target_lock": {
+        "enabled": true,
+        "selection": "largest_shoulder_width",
+        "confirmation_frames": 5,
+        "lost_timeout": 3.0,
+        "reacquire_target": true,
+        "switch_target_when_locked": false,
+        "min_shoulder_width_px": 20,
+        "center_tolerance": 0.22,
+        "size_tolerance": 0.65,
+        "iou_threshold": 0.05
+    },
+    "pose": {
+        "enabled": true,
+        "engine": "mediapipe_tasks",
+        "model_path": "models/pose/pose_landmarker_lite.task",
+        "num_poses": 5,
+        "min_pose_detection_confidence": 0.5,
+        "min_pose_presence_confidence": 0.5,
+        "min_tracking_confidence": 0.5,
+        "keypoint_confidence": 0.35,
+        "min_bbox_landmarks": 4
+    },
+    "face_recognition": {
+        "enabled": true,
+        "model_name": "buffalo_l",
+        "det_size": [
+            320,
+            320
+        ],
+        "similarity_threshold": 0.45,
+        "recognition_interval": 0.5,
+        "database_path": "data/face_database.json"
+    },
+    "greeting": {
+        "known_greeting_text": "Halo {name}, selamat datang kembali. Ada yang bisa saya bantu?",
+        "unknown_greeting_text": "Halo, selamat datang. Ada yang bisa saya bantu?"
     }
 }

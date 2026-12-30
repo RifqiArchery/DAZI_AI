@@ -1,187 +1,139 @@
 
-import sounddevice as sd
-import numpy as np
+import os
+import logging
 import threading
-import time
 
-from faster_whisper import WhisperModel
-from pynput import keyboard
+from RealtimeSTT import AudioToTextRecorder
 from core.config import config
 
 
 class DaziSTT:
+    """Realtime STT with custom Hello Dazi OpenWakeWord."""
 
-    def __init__(self):
-
+    def __init__(self, status_callback=None):
         settings = config.get("stt")
 
-        if not settings["enabled"]:
+        if not settings.get("enabled", True):
             raise RuntimeError("STT is disabled in config.json")
 
-        print("[STT] Loading Whisper...")
+        self.settings = settings
+        self.status_callback = status_callback or (lambda state: None)
+        self.input_device_index = 1
 
-        self.sample_rate = settings["sample_rate"]
-        self.channels = settings["channels"]
-        self.language = settings["language"]
-        self.beam_size = settings["beam_size"]
-        self.vad_filter = settings["vad_filter"]
+        self.recorder = None
+        self.running = False
+        self.lock = threading.Lock()
 
-        self.silence_threshold = settings["silence_threshold"]
-        self.silence_duration = settings["silence_duration"]
-        self.blocksize = settings["blocksize"]
+        self.language = settings.get("language", "id")
+        self.model = settings.get("model", "base")
+        self.device = settings.get("device", "cpu")
+        self.compute_type = settings.get("compute_type", "int8")
 
-        self.toggle_key = settings["keyboard_toggle"]
-
-        self.model = WhisperModel(
-            settings["model"],
-            device=settings["device"],
-            compute_type=settings["compute_type"]
+        self.realtime_model = settings.get(
+            "realtime_model",
+            "tiny"
         )
 
-        self.recording = False
-        self.audio_data = []
-        self.space_down = False
+        self.wake_model_path = settings.get(
+            "wake_word_model",
+            "models/wake/hello_dazi.onnx"
+        )
 
-        self.speech_started = False
-        self.last_voice_time = None
+        print("[STT] RealtimeSTT initialized.")
+        print("[STT] Wake word model:", self.wake_model_path)
 
-        self.lock = threading.Lock()
-        self.stop_event = threading.Event()
+    def _on_realtime(self, text, *args, **kwargs):
+        if text:
+            print(f"\r[STT LIVE] {text}", end="", flush=True)
 
-        print("[STT] DAZI STT READY")
+    def _on_recording_start(self, *args, **kwargs):
+        self.status_callback("Listening")
 
-    def start_recording(self):
+    def _on_transcription_start(self, *args, **kwargs):
+        print()
+        self.status_callback("Thinking")
+        
+    def start(self):
+        if self.running:
+            return
 
-        with self.lock:
-            self.audio_data = []
-            self.recording = True
-            self.speech_started = False
-            self.last_voice_time = time.monotonic()
+        self.running = True
 
-        print("\n[REC] DAZI sedang merekam...")
-
-    def stop_recording(self):
-
-        with self.lock:
-            self.recording = False
-            audio_data = list(self.audio_data)
-
-        print("\n[STOP] Rekaman selesai.")
-
-        if not audio_data:
-            return ""
-
-        audio = np.concatenate(audio_data, axis=0).flatten()
-
-        print("[STT] Memproses suara...")
+        print("[STT] Loading RealtimeSTT...")
 
         try:
-            segments, info = self.model.transcribe(
-                audio,
+            self.recorder = AudioToTextRecorder(
+                input_device_index=self.input_device_index,
+                model=self.model,
                 language=self.language,
-                beam_size=self.beam_size,
-                vad_filter=self.vad_filter
+                device=self.device,
+                compute_type=self.compute_type,
+
+                enable_realtime_transcription=True,
+                realtime_model_type=self.realtime_model,
+
+                on_realtime_transcription_update=self._on_realtime,
+                on_recording_start=self._on_recording_start,
+                on_transcription_start=self._on_transcription_start,
+
+                wakeword_backend=None,
+
+                silero_sensitivity=float(
+                    self.settings.get("silero_sensitivity", 0.4)
+                ),
+                post_speech_silence_duration=float(
+                    self.settings.get("silence_duration", 1.0)
+                ),
+                min_length_of_recording=0.3,
+
+                spinner=False,
+                level=logging.ERROR,
+                debug_mode=False,
+                no_log_file=True,
             )
 
-            text = " ".join(
-                segment.text for segment in segments
-            ).strip()
+            print("[STT] RealtimeSTT READY")
 
-            print("[STT] TRANSKRIP:", text)
+        except Exception:
+            self.running = False
+            raise
 
+    def listen(self):
+        """Wait for wake word and return final utterance."""
+        if not self.running or self.recorder is None:
+            return ""
+
+        self.status_callback("Standby")
+
+        try:
+            text = self.recorder.text()
+
+            if not self.running:
+                return ""
+
+            text = text.strip() if text else ""
+
+            if text:
+                print(f"\n[STT FINAL] {text}")
+
+            self.status_callback("Thinking")
             return text
 
         except Exception as error:
-            print("[STT ERROR]", error)
+            print("\n[STT ERROR]", error)
+            self.status_callback("Standby")
             return ""
 
-    def audio_callback(self, indata, frames, audio_time, status):
+    def stop(self):
+        self.running = False
 
-        if status:
-            print("[AUDIO]", status)
+        if self.recorder is not None:
+            try:
+                self.recorder.shutdown()
+            except Exception as error:
+                print("[STT SHUTDOWN ERROR]", error)
+            finally:
+                self.recorder = None
 
-        with self.lock:
-
-            if not self.recording:
-                return
-
-            chunk = indata.copy()
-            self.audio_data.append(chunk)
-
-            rms = np.sqrt(np.mean(chunk ** 2))
-            now = time.monotonic()
-
-            if rms > self.silence_threshold:
-
-                self.speech_started = True
-                self.last_voice_time = now
-
-            elif self.speech_started:
-
-                silence_time = now - self.last_voice_time
-
-                if silence_time >= self.silence_duration:
-
-                    self.recording = False
-                    self.stop_event.set()
-
-                    print("\n[STT] Keheningan terdeteksi.")
-
-    def listen(self):
-
-        print("\n================================")
-        print("DAZI STT LISTENING")
-        print("Tekan SPACE untuk mulai.")
-        print("Tekan SPACE kembali untuk berhenti.")
-        print("================================")
-
-        self.stop_event.clear()
-        self.space_down = False
-
-        def on_press(key):
-
-            if key == keyboard.Key.space and not self.space_down:
-
-                self.space_down = True
-
-                with self.lock:
-                    is_recording = self.recording
-
-                if not is_recording:
-                    self.start_recording()
-
-                else:
-                    with self.lock:
-                        self.recording = False
-
-                    self.stop_event.set()
-
-        def on_release(key):
-
-            if key == keyboard.Key.space:
-                self.space_down = False
-
-        try:
-
-            with sd.InputStream(
-                samplerate=self.sample_rate,
-                channels=self.channels,
-                dtype="float32",
-                blocksize=self.blocksize,
-                callback=self.audio_callback
-            ):
-
-                with keyboard.Listener(
-                    on_press=on_press,
-                    on_release=on_release
-                ) as listener:
-
-                    self.stop_event.wait()
-                    listener.stop()
-
-        except Exception as error:
-
-            print("[STT ERROR]", error)
-            return ""
-
-        return self.stop_recording()
+        self.status_callback("Standby")
+        print("[STT] RealtimeSTT stopped.")

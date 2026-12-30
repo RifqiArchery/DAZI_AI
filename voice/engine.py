@@ -1,6 +1,4 @@
-
 import time
-
 from voice.stt import DaziSTT
 from voice.tts import DaziTTS
 from core.llm import DaziLLM
@@ -8,94 +6,59 @@ from core.config import config
 
 
 class DaziVoiceEngine:
-
-    def __init__(self):
-
+    def __init__(self, status_callback=None):
         settings = config.get("voice_engine")
-
         if not settings["enabled"]:
             raise RuntimeError("Voice Engine is disabled.")
-
-        print("[ENGINE] Initializing DAZI Voice Engine...")
-
         self.settings = settings
-
-        self.stt = DaziSTT()
+        self.status_callback = status_callback or (lambda state: None)
+        print("[ENGINE] Initializing DAZI Voice Engine...")
+        self.stt = DaziSTT(status_callback=self.status_callback)
         self.tts = DaziTTS()
         self.llm = DaziLLM()
-
         self.running = False
-
         print("[ENGINE] DAZI VOICE ENGINE READY")
 
-    def process_voice(self):
-
-        try:
-
-            # 1. STT
-            user_text = self.stt.listen()
-
-            if not user_text:
-                return
-
-            if self.settings["print_transcript"]:
-                print("\nUSER:", user_text)
-
-            # 2. LLM
-            answer = self.llm.ask(user_text)
-
-            if not answer:
-                return
-
-            if self.settings["print_response"]:
-                print("\nDAZI:", answer)
-
-            # 3. TTS
-            if self.settings["speak_response"]:
-                self.tts.speak(answer)
-
-        except Exception as error:
-
-            print("[ENGINE ERROR]", error)
-
-            time.sleep(
-                self.settings["error_retry_delay"]
-            )
-
     def run(self):
-
         self.running = True
-
-        print("\n================================")
-        print("DAZI AI VOICE ASSISTANT ACTIVE")
-        print("Tekan CTRL+C untuk berhenti.")
-        print("================================")
-
-        try:
-
-            while self.running:
-
-                self.process_voice()
-
-                if not self.settings["continuous_mode"]:
+        self.stt.start()
+        print("[ENGINE] Hands-free assistant active. Wake word: Hello Dazi")
+        while self.running:
+            try:
+                user_text = self.stt.listen()
+                if not self.running:
                     break
 
-                if not self.settings["auto_listen"]:
-                    break
+                if not user_text or not user_text.strip():
+                    self.status_callback("Standby")
+                    continue
+                if self.settings.get("print_transcript", True):
+                    print("\\nUSER:", user_text)
 
-                time.sleep(
-                    self.settings["wait_before_listen"]
-                )
+                self.status_callback("Thinking")
+                answer = self.llm.ask(user_text)
+                if not answer:
+                    self.status_callback("Standby")
+                    continue
+                if self.settings.get("print_response", True):
+                    print("\\nDAZI:", answer)
 
-        except KeyboardInterrupt:
+                if self.settings.get("speak_response", True):
+                    self.status_callback("Speaking")
+                    self.tts.speak(answer)
 
-            print("\n[ENGINE] DAZI dihentikan.")
-
-        finally:
-
-            self.running = False
+                # Microphone resumes only after TTS playback has finished.
+                self.status_callback("Standby")
+                time.sleep(float(self.settings.get("wait_before_listen", 0.4)))
+            except Exception as error:
+                print("[ENGINE ERROR]", error)
+                self.status_callback("Standby")
+                time.sleep(float(self.settings.get("error_retry_delay", 2.0)))
+        self.stt.stop()
+        self.running = False
+        self.status_callback("Standby")
 
     def stop(self):
-
         self.running = False
+        self.stt.stop()
         print("[ENGINE] Stop command received.")

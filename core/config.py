@@ -25,11 +25,17 @@ class DaziConfig:
         except json.JSONDecodeError as error:
             raise ValueError(f"Invalid config.json: {error}")
 
-    def get(self, section, key=None, default=None):
-        value = self.data.get(section, default)
+    def get(self, key, default=None):
+        value = self.data
 
-        if key is not None and isinstance(value, dict):
-            return value.get(key, default)
+        for part in key.split("."):
+            if not isinstance(value, dict):
+                return default
+
+            value = value.get(part)
+
+            if value is None:
+                return default
 
         return value
 
